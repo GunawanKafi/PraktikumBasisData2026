@@ -210,17 +210,3 @@ Referenced by:
 > [!NOTE]
 > PostgreSQL secara otomatis menerjemahkan `BETWEEN 1900 AND 2100` menjadi `tahun_terbit >= 1900 AND tahun_terbit <= 2100` pada bagian `Check constraints`. Pastikan keempat blok verifikasi (`Indexes`, `Check constraints`, `Foreign-key constraints`, dan `Referenced by`) seluruhnya tampil dengan penamaan *constraint* eksplisit.
 
----
-
-## 4. Catatan Pengecekan Asisten (*Common Pitfalls*)
-
-| No | Kesalahan Umum Praktikan | Gejala / Dampak Teknis | Cara Verifikasi & Koreksi Asisten |
-| :-: | :--- | :--- | :--- |
-| 1 | **Tabel dibuat di database bawaan `postgres`** | Lupa berpindah database setelah `CREATE DATABASE` atau mengetik `USE db_perpustakaan_kampus;` hingga muncul *syntax error*. | Cek hasil `\dt` saat berada di `db_perpustakaan_kampus=#`. Jika muncul `Did not find any relations`, minta praktikan menghapus tabel di `postgres` dan mengeksekusi ulang di database tujuan. |
-| 2 | **Kebiasaan sintaks MySQL terbawa** | Penggunaan *backtick* (`` ` ``), `AUTO_INCREMENT`, `DATETIME`, atau kutip ganda (`"..."`) untuk literal teks memicu error kompilasi SQL. | Pastikan identitas memakai `GENERATED ALWAYS AS IDENTITY`, waktu memakai `TIMESTAMPTZ`, dan tidak ada karakter *backtick* di seluruh skrip. |
-| 3 | **Penamaan *constraint* tidak eksplisit (*inline*)** | Menulis `PRIMARY KEY` / `UNIQUE` / `CHECK` langsung di baris kolom membuat PostgreSQL memberi nama otomatis (misal `buku_pkey`, `buku_kode_isbn_key`). | Periksa bagian `Indexes`, `Check constraints`, dan `Foreign-key constraints` pada `\d buku`. Seluruh nama wajib berawalan `pk_`, `fk_`, `uq_`, dan `chk_`. |
-| 4 | **Urutan pembuatan/penghapusan tabel terbalik** | Menjalankan `CREATE TABLE buku` sebelum `kategori_buku` memicu error `relation "kategori_buku" does not exist`. Saat reset skema, `DROP TABLE kategori_buku` gagal karena masih dirujuk tabel anak. | Ingatkan aturan baku: `CREATE TABLE` dari **Induk → Anak**, sedangkan `DROP TABLE` dari **Anak → Induk** (`riwayat_perawatan_buku` → `buku` → `kategori_buku`). |
-| 5 | **Tertukar aksi `ON DELETE RESTRICT` vs `CASCADE`** | Jika `fk_buku_kategori` memakai `CASCADE`, penghapusan kategori akan melenyapkan seluruh koleksi buku dan menggagalkan pengujian proteksi data (`SQLSTATE 23503`) di modul lanjutan. | Cek baris `Foreign-key constraints` (`ON DELETE RESTRICT`) dan `Referenced by` (`ON DELETE CASCADE`) pada output `\d buku`. |
-| 6 | **Kolom `email_donatur` dipaksa `NOT NULL`** | Tidak semua buku berasal dari donatur; memaksa `NOT NULL` akan menyebabkan `INSERT` pada modul selanjutnya gagal. | Pastikan kolom `Nullable` pada `email_donatur` dan `sinopsis` di `\d buku` **kosong** (diizinkan `NULL`). Di PostgreSQL, kolom `UNIQUE` yang *nullable* tetap mengizinkan banyak baris bernilai `NULL`. |
-| 7 | **Pelanggaran `snake_case` (memakai kutip ganda *CamelCase*)** | Menulis `"JudulBuku"` memaksa seluruh kueri SQL dan *key* array asosiatif PHP PDO pada modul selanjutnya harus peka huruf besar/kecil. | Cek seluruh nama tabel dan kolom pada `\d`; semuanya wajib huruf kecil dengan pemisah garis bawah (`snake_case`). |
-| 8 | **Skrip `ALTER TABLE` atau `CREATE INDEX` terlewat** | Kolom `nama_kategori` masih `character varying(80)`, atau indeks `idx_buku_judul` tidak ditemukan saat inspeksi. | Periksa `idx_buku_judul` pada `\d buku` dan pastikan `\d kategori_buku` menampilkan `nama_kategori \| character varying(120)`. |
