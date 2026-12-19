@@ -371,16 +371,3 @@ RETURNING id_kategori, kode_kategori, nama_kategori;
 Penghapusan diizinkan dan berhasil mengembalikan baris yang dihapus karena tidak ada satu pun baris pada tabel `buku` yang merujuk pada `id_kategori = 4`.
 
 ---
-
-## 4. Catatan Pengecekan Asisten (*Common Pitfalls*)
-
-| No | Kesalahan Umum Mahasiswa | Gejala / Dampak Teknis | Cara Verifikasi & Koreksi Asisten |
-| --- | --- | --- | --- |
-| 1 | **Menyertakan kolom `id_kategori` / `id_buku` pada `INSERT`** | Muncul error: `cannot insert a non-DEFAULT value into column "id_buku"` karena kolom didefinisikan `GENERATED ALWAYS AS IDENTITY`. | Minta mahasiswa menghapus kolom PK dari daftar kolom `INSERT` dan daftar `VALUES`; biarkan *sequence* PostgreSQL mengisinya otomatis. |
-| 2 | **Menulis `WHERE email_donatur = NULL`** | Kueri berjalan tanpa error, tetapi menghasilkan **0 baris** meskipun ada baris yang kolom emailnya kosong. | Jelaskan konsep *Three-Valued Logic* (`NULL = NULL` bernilai `UNKNOWN`) dan pastikan kueri diubah menjadi `WHERE email_donatur IS NULL`. |
-| 3 | **Mengapit `NULL`, `TRUE`, atau angka dengan kutip tunggal** | Menulis `'NULL'` menyimpan teks literal `"NULL"` sehingga tidak terdeteksi oleh `IS NULL`. Menulis `'145000'` atau `'TRUE'` melanggar standar penulisan tipe data. | Periksa hasil `SELECT * FROM buku;` di *Data Output* pgAdmin 4—nilai `NULL` asli tampil bertanda miring **`[null]`**, bukan teks polos `NULL`. |
-| 4 | **Lupa klausa `WHERE` saat `UPDATE` atau `DELETE`** | Pada `UPDATE buku SET email_donatur = '...'` tanpa `WHERE`, PostgreSQL menolak dengan `duplicate key value violates unique constraint "uq_buku_email_donatur"`. Pada `DELETE` tanpa `WHERE`, seluruh isi tabel lenyap. | Tekankan *Golden Rule*: setiap `UPDATE`/`DELETE` presisi wajib mengunci satu baris dengan `WHERE id_buku = ...`. Jika data terlanjur rusak, jalankan `TRUNCATE ... RESTART IDENTITY CASCADE` dan isi ulang. |
-| 5 | **Memakai `LIKE` alih-alih `ILIKE` untuk pola huruf kecil** | `WHERE judul_buku LIKE '%web%'` menghasilkan **0 baris** karena `LIKE` di PostgreSQL bersifat *case-sensitive* (tidak cocok dengan `'Web'`). | Arahkan mahasiswa menggunakan operator khas PostgreSQL `ILIKE` agar pencarian *case-insensitive* berjalan akurat. |
-| 6 | **Seluruh 4 kategori terlanjur diisi buku** | Uji 4C (Hapus Induk Kosong pada `id_kategori = 4`) gagal karena ditolak oleh `ON DELETE RESTRICT`. | Cek sebaran `id_kategori` dengan `SELECT id_kategori, COUNT(*) FROM buku GROUP BY id_kategori;`. Pastikan `id_kategori = 4` memang kosong sebelum Uji 4C dijalankan. |
-| 7 | **Salah urutan `INSERT` (mengisi `buku` sebelum `kategori_buku`)** | Muncul error `violates foreign key constraint "fk_buku_kategori"` (`SQLSTATE 23503`) karena `id_kategori` tujuan belum ada di tabel induk. | Pastikan pengisian selalu urut dari Tabel Induk ke Tabel Anak (`kategori_buku` → `buku` → `riwayat_perawatan_buku`). |
-| 8 | **Urutan ID melompat setelah mengulang `INSERT` yang gagal** | Mahasiswa bingung mengapa `id_buku` tiba-tiba mulai dari `7` atau `13` meskipun baru ada 6 baris. | Jelaskan bahwa *sequence* PostgreSQL tidak mundur saat transaksi gagal atau saat memakai `DELETE`. Arahkan memakai `TRUNCATE TABLE ... RESTART IDENTITY CASCADE` untuk mereset ID kembali ke `1`. |
